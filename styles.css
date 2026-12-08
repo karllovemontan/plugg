@@ -805,3 +805,7 @@ fieldset.field legend { margin-bottom: 6px; }
 .login-form .text-button { display: block; margin: 8px auto 0; }
 .wide { width: 100%; }
 #demo-button { margin-top: 16px; }
+
+/* Kompisar i adminpanelen */
+.members { margin-bottom: 16px; }
+.small-button { min-height: 40px; padding: 0 14px; flex: none; }

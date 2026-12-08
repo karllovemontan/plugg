@@ -35,6 +35,18 @@
     </div>
   </main>
 
+  <!-- Visas för inloggade som inte är godkända än -->
+  <main id="waiting-screen" class="login-screen" hidden>
+    <div class="login-card">
+      <h1 class="login-title">Väntar på godkännande</h1>
+      <p class="muted">Hej <strong id="waiting-name"></strong>! Ditt konto är skapat, men admin behöver godkänna dig
+        innan du kommer in. Säg till den som driver sidan.</p>
+      <button id="waiting-check" class="primary-button wide" type="button">Kolla igen</button>
+      <button id="waiting-logout" class="text-button" type="button">Logga ut</button>
+      <p id="waiting-message" class="login-message" role="status" aria-live="polite"></p>
+    </div>
+  </main>
+
   <div id="app" hidden>
     <header class="topbar">
       <button id="menu-button" class="icon-button" aria-label="Öppna menyn" aria-expanded="false" aria-controls="menu">

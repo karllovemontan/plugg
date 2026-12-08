@@ -14,6 +14,103 @@ const LIMITS = { short: 200, long: 2000 };
 let adminTab = "events";
 let adminMessage = null; // { text, error } – visas en gång efter omritning
 
+/* ---------- Kompisar (medlemmar) ---------- */
+
+// Laddas från databasen när adminpanelen öppnas. Bara i Supabase-läge.
+let memberState = { status: "idle", users: [], message: null }; // status: idle | loading | ok | error
+
+async function loadMembers() {
+  memberState = { ...memberState, status: "loading" };
+  try {
+    memberState = { status: "ok", users: await Store.rpc("list_users"), message: memberState.message };
+  } catch (error) {
+    console.error("Kunde inte hämta konton:", error);
+    memberState = { status: "error", users: [], message: null };
+  }
+  if (currentRoute() === "admin") route();
+}
+
+function memberRow(user, action) {
+  const label = user.name || user.email;
+  const buttonText = action === "approve" ? "Godkänn" : "Ta bort åtkomst";
+  const buttonClass = action === "approve" ? "primary-button small-button" : "text-button danger";
+  return `
+    <li class="admin-item">
+      <div class="admin-item-content">
+        <strong>${escapeHtml(label)}</strong>
+        <span class="muted">${escapeHtml(user.email)}</span>
+      </div>
+      ${user.admin ? '<span class="muted small-label">Admin</span>' : `
+      <button type="button" class="${buttonClass}" data-member="${escapeAttr(user.id)}" data-member-action="${action}"
+        aria-label="${buttonText}: ${escapeAttr(label)}">${buttonText}</button>`}
+    </li>`;
+}
+
+function renderMembers() {
+  if (!Store.isOnline()) return "";
+  if (memberState.status === "idle" || memberState.status === "loading") {
+    return `<section class="card admin members"><h2>Kompisar</h2><p class="muted" role="status">Hämtar konton…</p></section>`;
+  }
+  if (memberState.status === "error") {
+    return `<section class="card admin members"><h2>Kompisar</h2>
+      <p class="error-text" role="status">Det gick inte att hämta kontona.</p>
+      <button type="button" class="secondary-button" data-members-refresh>Försök igen</button></section>`;
+  }
+
+  const pending = memberState.users.filter((u) => !u.member && !u.admin);
+  const approved = memberState.users.filter((u) => u.member || u.admin);
+  const message = memberState.message;
+  memberState.message = null;
+
+  return `
+    <section class="card admin members">
+      <h2>Kompisar</h2>
+      <p class="muted">Bara godkända kompisar kommer åt sidan. Den som skapar ett konto hamnar här och väntar på ditt godkännande.</p>
+      <p class="admin-status ${message?.error ? "error" : ""}" role="status" tabindex="-1" id="member-status">${message ? escapeHtml(message.text) : ""}</p>
+
+      <div class="admin-section">
+        <h3 class="admin-heading">Väntar på godkännande (${pending.length})</h3>
+        ${pending.length ? `<ul class="admin-items">${pending.map((u) => memberRow(u, "approve")).join("")}</ul>`
+          : '<p class="muted">Ingen väntar just nu.</p>'}
+      </div>
+
+      <div class="admin-section">
+        <h3 class="admin-heading">Godkända (${approved.length})</h3>
+        <ul class="admin-items">${approved.map((u) => memberRow(u, "remove")).join("")}</ul>
+      </div>
+
+      <button type="button" class="secondary-button" data-members-refresh>Uppdatera listan</button>
+    </section>`;
+}
+
+function bindMembers() {
+  if (!Store.isOnline()) return;
+  if (memberState.status === "idle") loadMembers();
+
+  el.main.querySelectorAll("[data-members-refresh]").forEach((btn) => {
+    btn.addEventListener("click", () => { loadMembers(); });
+  });
+
+  el.main.querySelectorAll("[data-member]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const approve = btn.dataset.memberAction === "approve";
+      const user = memberState.users.find((u) => u.id === btn.dataset.member);
+      if (!user) return;
+      if (!approve && !window.confirm(`Ta bort ${user.name || user.email}s åtkomst till sidan?`)) return;
+      btn.disabled = true;
+      try {
+        await Store.rpc("set_member", { target: user.id, approved: approve });
+        memberState.message = { text: approve ? `${user.name || user.email} är godkänd.` : "Åtkomsten är borttagen." };
+      } catch (error) {
+        console.error("Kunde inte ändra medlem:", error);
+        memberState.message = { text: "Det gick inte. Försök igen.", error: true };
+      }
+      await loadMembers();
+      el.main.querySelector("#member-status")?.focus();
+    });
+  });
+}
+
 /* ---------- Formulär ---------- */
 
 function field({ name, label, type = "text", required = true, textarea = false, max = LIMITS.short }) {
@@ -204,15 +301,15 @@ function renderAdmin() {
         <li class="admin-item">
           <div class="admin-item-content">${itemContent(adminTab, item)}</div>
           <button type="button" class="text-button danger" data-admin-delete="${item.id}"
-            aria-label="Ta bort ${escapeHtml(itemTitle(adminTab, item))}">Ta bort</button>
+            aria-label="Ta bort ${escapeAttr(itemTitle(adminTab, item))}">Ta bort</button>
         </li>`).join("")}</ul>`
     : `<p class="muted">${ADMIN_TYPES[adminTab].empty} i ${subject.name} än.</p>`;
 
-  return `
+  return `${renderMembers()}
     <section class="card admin">
       <h2>Adminpanel</h2>
       <p class="muted">Välj ämne och lägg till material att plugga med.
-      ${state.user?.email ? "Allt sparas på nätet, så alla inloggade ser det." : "Demoläge: allt sparas bara i den här webbläsaren."}</p>
+      ${state.user?.email ? "Allt sparas på nätet, så alla godkända kompisar ser det." : "Demoläge: allt sparas bara i den här webbläsaren."}</p>
 
       <div class="admin-section">
         <h3 class="admin-heading">Ämne</h3>
@@ -245,6 +342,8 @@ function showStatus(text, isError) {
 }
 
 function bindAdmin() {
+  bindMembers();
+
   el.main.querySelectorAll("[data-admin-subject]").forEach((btn) => {
     btn.addEventListener("click", () => {
       setSubject(btn.dataset.adminSubject);

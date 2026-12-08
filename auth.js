@@ -20,6 +20,11 @@ const el = {
   loginMessage: document.getElementById("login-message"),
   app: document.getElementById("app"),
   userName: document.getElementById("user-name"),
+  waitingScreen: document.getElementById("waiting-screen"),
+  waitingName: document.getElementById("waiting-name"),
+  waitingCheck: document.getElementById("waiting-check"),
+  waitingLogout: document.getElementById("waiting-logout"),
+  waitingMessage: document.getElementById("waiting-message"),
   logoutButton: document.getElementById("logout-button"),
 };
 
@@ -51,6 +56,7 @@ function showMessage(text, isError = false) {
 function showLogin(message = "", isError = false) {
   setCurrentUser(null); // från app.js
   el.app.hidden = true;
+  el.waitingScreen.hidden = true;
   el.loginScreen.hidden = false;
   showMessage(message, isError);
 }
@@ -58,6 +64,7 @@ function showLogin(message = "", isError = false) {
 function showApp({ name, email, isAdmin }) {
   el.userName.textContent = name || email || "Okänd användare";
   el.loginScreen.hidden = true;
+  el.waitingScreen.hidden = true;
   el.app.hidden = false;
   setCurrentUser({ name, email, isAdmin }); // från app.js – ritar om sidan
 }
@@ -117,12 +124,27 @@ async function startSupabase() {
     showMessage("");
   }
 
-  // Hämtar material och adminstatus och visar sidan.
-  async function enter(user) {
-    if (user.id === currentUserId) return; // redan inne (t.ex. när sessionen förnyas)
+  function showWaiting(user) {
+    setCurrentUser(null);
+    el.app.hidden = true;
+    el.loginScreen.hidden = true;
+    el.waitingScreen.hidden = false;
+    el.waitingName.textContent = user.user_metadata?.name || user.email || "";
+    el.waitingMessage.textContent = "";
+  }
+
+  // Kontrollerar om man är godkänd, hämtar material och visar sidan.
+  async function enter(user, { force = false } = {}) {
+    if (user.id === currentUserId && !force) return; // redan inne (t.ex. när sessionen förnyas)
     currentUserId = user.id;
     showMessage("Hämtar material…");
     try {
+      const { data: isMember, error: memberError } = await supabase.rpc("is_member");
+      if (memberError) throw memberError;
+      if (!isMember) {
+        showWaiting(user);
+        return false;
+      }
       const [{ data: adminRows, error: adminError }] = await Promise.all([
         supabase.from("admins").select("user_id").eq("user_id", user.id),
         Store.useSupabase(supabase),
@@ -133,6 +155,7 @@ async function startSupabase() {
         email: user.email,
         isAdmin: adminRows.length > 0,
       });
+      return true;
     } catch (error) {
       console.error("Kunde inte hämta material:", error);
       currentUserId = null;
@@ -191,10 +214,22 @@ async function startSupabase() {
     }
   });
 
-  el.logoutButton.addEventListener("click", async () => {
+  async function logout() {
     const { error } = await supabase.auth.signOut();
     if (error) console.error("Utloggning misslyckades:", error.code);
     afterLogout();
+  }
+
+  el.logoutButton.addEventListener("click", logout);
+  el.waitingLogout.addEventListener("click", logout);
+
+  el.waitingCheck.addEventListener("click", async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data?.user) return;
+    el.waitingCheck.disabled = true;
+    const approved = await enter(data.user, { force: true });
+    el.waitingCheck.disabled = false;
+    if (approved === false) el.waitingMessage.textContent = "Inte godkänd än. Försök igen lite senare.";
   });
 }
 

@@ -108,6 +108,18 @@ const Store = (() => {
       return saved;
     },
 
+    // Anropar en databasfunktion (t.ex. list_users). Bara i Supabase-läge.
+    async rpc(fn, args) {
+      if (!client) throw new Error("Inte ansluten till Supabase");
+      const { data, error } = await client.rpc(fn, args);
+      if (error) throw error;
+      return data;
+    },
+
+    isOnline() {
+      return Boolean(client);
+    },
+
     async remove(name, id) {
       assertCollection(name);
       if (client) {

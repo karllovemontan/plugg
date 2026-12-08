@@ -17,8 +17,9 @@ Sidan använder Supabase-projektet `plugg`. Inloggningen sker med e-post och lö
 
 1. **Databasen:** kör `supabase/setup.sql` i Supabase → **SQL Editor**. Den skapar tabellerna och reglerna.
 2. **Ingen bekräftelse via e-post:** stäng av **Authentication → Sign In / Providers → Email → Confirm email**. Supabase gratis-mejl tillåter bara några få mejl per timme.
-3. **Gör dig till admin:** skapa ditt konto på sidan och kör sedan raden längst ner i `setup.sql` med din e-postadress.
-4. Uppgifterna för projektet finns i `supabase-config.js`. Töm dem för att köra sidan i demoläge.
+3. **Bara kompisar:** kör `supabase/members.sql`. Då kan vem som helst skapa ett konto, men bara de du godkänner under **Kompisar** i adminpanelen kommer åt materialet.
+4. **Gör dig till admin:** skapa ditt konto på sidan och kör sedan raden längst ner i `setup.sql` med din e-postadress.
+5. Uppgifterna för projektet finns i `supabase-config.js`. Töm dem för att köra sidan i demoläge.
 
 ## Filer
 
@@ -36,7 +37,7 @@ Sidan använder Supabase-projektet `plugg`. Inloggningen sker med e-post och lö
 
 ## Säkerhet
 
-- Bara inloggade kan läsa materialet. Bara de som finns i tabellen `admins` kan lägga till eller ta bort material.
+- Bara godkända kompisar (och admin) kan läsa materialet. Bara de som finns i tabellen `admins` kan lägga till eller ta bort material.
 - Reglerna gäller i databasen (Row Level Security) och kan inte kringgås från webbläsaren.
 - Den publika nyckeln i `supabase-config.js` får ligga synligt. Den hemliga nyckeln (`sb_secret_…`) får aldrig läggas i koden.
-- Vem som helst som hittar sidan kan skapa ett konto och läsa materialet, men inte ändra något.
+- Vem som helst som hittar sidan kan skapa ett konto, men ser bara "Väntar på godkännande" tills admin godkänner kontot.
