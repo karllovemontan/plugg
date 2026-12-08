@@ -292,7 +292,7 @@ body {
   .main { padding: 12px; }
   .card { padding: 14px; }
   .day { min-height: 56px; padding: 4px; }
-  .event span { display: none; } /* bara plupp på mobil */
+  .event-title { display: none; } /* bara plupp på mobil – namnen står i listan under */
   .subject-chip span:last-child { display: none; }
 }
 
@@ -809,3 +809,25 @@ fieldset.field legend { margin-bottom: 6px; }
 /* Kompisar i adminpanelen */
 .members { margin-bottom: 16px; }
 .small-button { min-height: 40px; padding: 0 14px; flex: none; }
+
+/* Månadens prov under kalendern */
+.month-list-title { margin: 20px 0 8px; font-size: 1rem; }
+
+.month-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.month-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.month-list .dot { align-self: center; }
+.month-list-date { flex: none; width: 52px; color: var(--muted); font-size: 0.9rem; }
+.month-list-title-text { overflow-wrap: anywhere; }
+.month-list li.past { color: var(--past); }

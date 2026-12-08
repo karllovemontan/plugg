@@ -311,7 +311,7 @@ function renderCalendar() {
     const events = allEvents.filter((e) => e.date === iso);
     const eventHtml = events.map((e) => {
       const s = getSubject(e.subject);
-      return `<li class="event">${s ? dot(s.color) : `<span class="dot dot-other" aria-hidden="true"></span>`}<span>${escapeHtml(e.title)}</span></li>`;
+      return `<li class="event">${eventDot(e)}<span class="event-title">${escapeHtml(e.title)}</span></li>`;
     }).join("");
     cells += `
       <div class="day ${iso === today ? "today" : ""}" role="gridcell" aria-label="${day} ${MONTHS[month.getMonth()]}${events.length ? `, ${events.length} prov` : ""}">
@@ -331,8 +331,31 @@ function renderCalendar() {
         ${WEEKDAYS.map((w) => `<div class="weekday" role="columnheader">${w}</div>`).join("")}
         ${cells}
       </div>
+      ${monthList(allEvents, month)}
       ${calendarNote()}
     </section>`;
+}
+
+function eventDot(event) {
+  const s = getSubject(event.subject);
+  return s ? dot(s.color) : `<span class="dot dot-other" aria-hidden="true"></span>`;
+}
+
+// Lista med månadens prov under kalendern (provnamnen får inte plats i rutorna på mobil).
+function monthList(events, month) {
+  const prefix = isoDate(month).slice(0, 7);
+  const inMonth = events.filter((e) => e.date.startsWith(prefix)).sort((a, b) => a.date.localeCompare(b.date));
+  if (!inMonth.length) return "";
+  const today = isoDate(new Date());
+  return `
+    <h3 class="month-list-title">Prov i ${MONTHS[month.getMonth()]}</h3>
+    <ul class="month-list">${inMonth.map((e) => `
+      <li class="${e.date < today ? "past" : ""}">
+        ${eventDot(e)}
+        <span class="month-list-date">${Number(e.date.slice(8))} ${MONTHS[month.getMonth()].slice(0, 3)}</span>
+        <span class="month-list-title-text">${escapeHtml(e.title)}${getSubject(e.subject) ? ` <span class="visually-hidden">(${getSubject(e.subject).name})</span>` : ""}</span>
+      </li>`).join("")}
+    </ul>`;
 }
 
 function calendarNote() {
