@@ -2,7 +2,8 @@
 // Tills supabase-config.js är ifylld körs ett demoläge med en låtsasinloggning.
 import { supabaseConfig } from "./supabase-config.js";
 
-const SUPABASE_URL = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm";
+// Supabase-biblioteket ligger i repot (kontrollerat mot npm), så sidan är inte beroende av en extern CDN.
+const SUPABASE_SCRIPT = "vendor/supabase-js-2.49.4/supabase.js";
 const DEMO_KEY = "plugg-demo-user";
 const MIN_PASSWORD = 8;
 
@@ -100,10 +101,22 @@ function startDemo() {
 
 /* ---------- Riktig inloggning med Supabase ---------- */
 
+// Laddar biblioteket först när det behövs (demoläget klarar sig utan).
+function loadSupabaseLibrary() {
+  if (window.supabase?.createClient) return Promise.resolve(window.supabase);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = SUPABASE_SCRIPT;
+    script.onload = () => (window.supabase?.createClient ? resolve(window.supabase) : reject(new Error("Supabase saknas")));
+    script.onerror = () => reject(new Error("Kunde inte ladda Supabase"));
+    document.head.appendChild(script);
+  });
+}
+
 async function startSupabase() {
   let createClient;
   try {
-    ({ createClient } = await import(SUPABASE_URL));
+    ({ createClient } = await loadSupabaseLibrary());
   } catch (error) {
     showMessage("Det gick inte att ladda inloggningen. Kontrollera internet och ladda om sidan.", true);
     console.error("Kunde inte ladda Supabase:", error);

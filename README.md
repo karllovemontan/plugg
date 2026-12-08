@@ -38,10 +38,13 @@ GitHub Pages publicerar automatiskt efter varje push. Höj versionsnumret (`?v=2
 - `supabase-config.js` innehåller projektets adress och publika nyckel.
 - `supabase/setup.sql` skapar databasen och reglerna för vem som får göra vad.
 - `data.js` innehåller ämnen, länken till provkalendern och orden som avgör ämnen.
+- `vendor/supabase-js-2.49.4/` innehåller Supabase-biblioteket, hämtat från npm och kontrollerat mot npm:s kontrollsumma. Det ligger i repot så att sidan inte är beroende av en extern CDN.
 
 ## Säkerhet
 
 - Bara godkända kompisar (och admin) kan läsa materialet. Bara de som finns i tabellen `admins` kan lägga till eller ta bort material.
 - Reglerna gäller i databasen (Row Level Security) och kan inte kringgås från webbläsaren.
+- En säkerhetsregel (Content-Security-Policy) i `index.html` tillåter bara kod från sidan själv och anrop till Supabase och skolans Google-ark. Lägg till nya adresser där om sidan ska prata med något annat.
+- Supabase kräver lösenord på minst 8 tecken.
 - Den publika nyckeln i `supabase-config.js` får ligga synligt. Den hemliga nyckeln (`sb_secret_…`) får aldrig läggas i koden.
 - Vem som helst som hittar sidan kan skapa ett konto, men ser bara "Väntar på godkännande" tills admin godkänner kontot.
