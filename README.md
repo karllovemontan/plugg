@@ -21,6 +21,10 @@ Sidan använder Supabase-projektet `plugg`. Inloggningen sker med e-post och lö
 4. **Gör dig till admin:** skapa ditt konto på sidan och kör sedan raden längst ner i `setup.sql` med din e-postadress.
 5. Uppgifterna för projektet finns i `supabase-config.js`. Töm dem för att köra sidan i demoläge.
 
+## Uppdatera sidan
+
+GitHub Pages publicerar automatiskt efter varje push. Höj versionsnumret (`?v=2` → `?v=3`) på filerna i `index.html` vid varje ändring, annars kan webbläsare visa den gamla versionen i upp till 10 minuter.
+
 ## Filer
 
 - `index.html` innehåller sidans struktur och inloggningsskärmen.
