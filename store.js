@@ -1,57 +1,126 @@
 // Lagring av innehållet som admin lägger ut.
-// Just nu sparas allt i webbläsaren (localStorage), så bara du ser det.
-// När Firebase är inställt byts innehållet i den här filen mot Firestore –
-// resten av sidan använder bara Store.list / Store.add / Store.remove.
+// Två lägen:
+//   * Supabase (när man är inloggad på riktigt): allt sparas i databasen och alla ser samma material.
+//   * Lokalt (demoläge): allt sparas i webbläsaren (localStorage), så bara du ser det.
+// Resten av sidan använder Store.list (direkt, från minnet) och Store.add / Store.remove (väntar på servern).
 
 const Store = (() => {
-  const KEY = "plugg-data";
+  const LOCAL_KEY = "plugg-data";
   const COLLECTIONS = ["events", "flashcards", "studyQuestions", "quizQuestions"];
 
-  function load() {
-    try {
-      const data = JSON.parse(localStorage.getItem(KEY)) || {};
-      COLLECTIONS.forEach((c) => { if (!Array.isArray(data[c])) data[c] = []; });
-      return data;
-    } catch (_) {
-      return Object.fromEntries(COLLECTIONS.map((c) => [c, []]));
-    }
-  }
+  let client = null; // Supabase-klienten, eller null i demoläge
+  let cache = emptyCache();
 
-  function save(data) {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(data));
-      return true;
-    } catch (_) {
-      return false;
-    }
+  function emptyCache() {
+    return Object.fromEntries(COLLECTIONS.map((c) => [c, []]));
   }
 
   function assertCollection(name) {
     if (!COLLECTIONS.includes(name)) throw new Error(`Okänd samling: ${name}`);
   }
 
-  function newId() {
+  /* ---------- Lokalt läge ---------- */
+
+  function loadLocal() {
+    try {
+      const data = JSON.parse(localStorage.getItem(LOCAL_KEY)) || {};
+      const result = emptyCache();
+      COLLECTIONS.forEach((c) => { if (Array.isArray(data[c])) result[c] = data[c]; });
+      return result;
+    } catch (_) {
+      return emptyCache();
+    }
+  }
+
+  function saveLocal() {
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(cache));
+    } catch (_) {
+      throw new Error("Kunde inte spara");
+    }
+  }
+
+  function newLocalId() {
     return (crypto.randomUUID && crypto.randomUUID()) || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }
 
+  /* ---------- Supabase ---------- */
+
+  // En rad i databasen → samma form som resten av sidan använder.
+  function fromRow(row) {
+    return { ...row.data, id: row.id, subject: row.subject, createdAt: row.created_at };
+  }
+
   return {
+    // Byt till Supabase och hämta allt material.
+    async useSupabase(supabaseClient) {
+      client = supabaseClient;
+      await this.refresh();
+    },
+
+    // Byt till demoläge (material i webbläsaren).
+    useLocal() {
+      client = null;
+      cache = loadLocal();
+    },
+
+    // Töm minnet, t.ex. vid utloggning.
+    clear() {
+      cache = emptyCache();
+    },
+
+    async refresh() {
+      if (!client) { cache = loadLocal(); return; }
+      const { data, error } = await client
+        .from("items")
+        .select("id, collection, subject, data, created_at")
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      const next = emptyCache();
+      data.forEach((row) => { if (next[row.collection]) next[row.collection].push(fromRow(row)); });
+      cache = next;
+    },
+
     list(name) {
       assertCollection(name);
-      return load()[name];
+      return [...cache[name]];
     },
-    add(name, item) {
+
+    async add(name, item) {
       assertCollection(name);
-      const data = load();
-      const saved = { ...item, id: newId(), createdAt: new Date().toISOString() };
-      data[name].push(saved);
-      if (!save(data)) throw new Error("Kunde inte spara");
+      const { subject, ...rest } = item;
+
+      if (!client) {
+        const saved = { ...item, id: newLocalId(), createdAt: new Date().toISOString() };
+        cache[name].push(saved);
+        saveLocal();
+        return saved;
+      }
+
+      const { data, error } = await client
+        .from("items")
+        .insert({ collection: name, subject, data: rest })
+        .select("id, collection, subject, data, created_at")
+        .single();
+      if (error) throw error;
+      const saved = fromRow(data);
+      cache[name].push(saved);
       return saved;
     },
-    remove(name, id) {
+
+    async remove(name, id) {
       assertCollection(name);
-      const data = load();
-      data[name] = data[name].filter((item) => item.id !== id);
-      if (!save(data)) throw new Error("Kunde inte spara");
+      if (client) {
+        // Om reglerna nekar borttagningen blir inget fel, bara noll rader. Kontrollera därför svaret.
+        const { data, error } = await client.from("items").delete().eq("id", id).select("id");
+        if (error) throw error;
+        if (!data.length) throw new Error("Inget togs bort");
+      }
+      cache[name] = cache[name].filter((item) => item.id !== id);
+      if (!client) saveLocal();
     },
   };
 })();
+
+// Demoläge tills auth.js eventuellt byter till Supabase.
+Store.useLocal();

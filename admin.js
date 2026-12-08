@@ -212,7 +212,7 @@ function renderAdmin() {
     <section class="card admin">
       <h2>Adminpanel</h2>
       <p class="muted">Välj ämne och lägg till material att plugga med.
-      Tills Firebase är inställt sparas allt bara i den här webbläsaren.</p>
+      ${state.user?.email ? "Allt sparas på nätet, så alla inloggade ser det." : "Demoläge: allt sparas bara i den här webbläsaren."}</p>
 
       <div class="admin-section">
         <h3 class="admin-heading">Ämne</h3>
@@ -261,22 +261,25 @@ function bindAdmin() {
   });
 
   el.main.querySelectorAll("[data-admin-delete]").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       if (!window.confirm("Vill du ta bort det här? Det går inte att ångra.")) return;
+      btn.disabled = true;
       try {
-        Store.remove(adminTab, btn.dataset.adminDelete);
+        await Store.remove(adminTab, btn.dataset.adminDelete);
         adminMessage = { text: "Borttaget." };
         renderTestPicker();
-      } catch (_) {
-        adminMessage = { text: "Det gick inte att ta bort. Försök igen.", error: true };
+        route();
+      } catch (error) {
+        console.error("Kunde inte ta bort:", error);
+        btn.disabled = false;
+        showStatus("Det gick inte att ta bort. Försök igen.", true);
       }
-      route();
       el.main.querySelector("#admin-status")?.focus();
     });
   });
 
   const form = el.main.querySelector("#admin-form");
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     form.querySelectorAll("[aria-invalid]").forEach((f) => f.removeAttribute("aria-invalid"));
 
@@ -288,14 +291,21 @@ function bindAdmin() {
       return;
     }
 
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    showStatus("Sparar…", false);
     try {
-      Store.add(adminTab, { ...result.item, subject: state.subject });
-      adminMessage = { text: "Tillagt!" };
-      renderTestPicker();
-    } catch (_) {
-      adminMessage = { text: "Det gick inte att spara. Försök igen.", error: true };
+      await Store.add(adminTab, { ...result.item, subject: state.subject });
+    } catch (error) {
+      // Behåll det som är ifyllt så att man kan försöka igen.
+      console.error("Kunde inte spara:", error);
+      submit.disabled = false;
+      showStatus("Det gick inte att spara. Kontrollera internet och försök igen.", true);
+      return;
     }
+    adminMessage = { text: "Tillagt!" };
+    renderTestPicker();
     route();
-    el.main.querySelector("#admin-form input, #admin-form textarea")?.focus();
+    el.main.querySelector("#admin-form input, #admin-form textarea, #admin-form select")?.focus();
   });
 }

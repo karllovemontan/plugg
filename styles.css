@@ -321,37 +321,11 @@ body {
   font-size: 1.75rem;
 }
 
-.google-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 44px;
-  margin-top: 16px;
-  padding: 0 20px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--text);
-  color: var(--bg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.google-button:disabled { opacity: 0.5; cursor: not-allowed; }
-
 .login-message {
   min-height: 1.5em;
   margin: 16px 0 0;
   color: var(--muted);
   font-size: 0.9rem;
-}
-
-.avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
 }
 
 .user-box {
@@ -451,6 +425,8 @@ fieldset.field { padding: 0; border: 0; }
 fieldset.field legend { margin-bottom: 6px; }
 
 .field input[type="text"],
+.field input[type="email"],
+.field input[type="password"],
 .field input[type="date"],
 .field textarea,
 .option-row input[type="text"] {
@@ -823,3 +799,9 @@ fieldset.field legend { margin-bottom: 6px; }
 .self-check-label { margin: 0 0 8px; font-weight: 700; }
 
 .missed-list { margin: 0 0 16px; padding-left: 20px; }
+
+/* Inloggningsformulär */
+.login-form { margin-top: 16px; text-align: left; }
+.login-form .text-button { display: block; margin: 8px auto 0; }
+.wide { width: 100%; }
+#demo-button { margin-top: 16px; }

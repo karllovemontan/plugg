@@ -1,152 +1,204 @@
-// Google-inloggning via Firebase Authentication.
-// Tills firebase-config.js är ifylld körs ett demoläge med en låtsasinloggning.
-import { firebaseConfig, adminEmails } from "./firebase-config.js";
+// Inloggning med e-post och lösenord via Supabase.
+// Tills supabase-config.js är ifylld körs ett demoläge med en låtsasinloggning.
+import { supabaseConfig } from "./supabase-config.js";
 
-const FIREBASE_VERSION = "10.12.2";
+const SUPABASE_URL = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm";
 const DEMO_KEY = "plugg-demo-user";
-const DEMO_USER = { displayName: "Demoanvändare", photoURL: null, isDemo: true };
+const MIN_PASSWORD = 8;
 
 const el = {
   loginScreen: document.getElementById("login-screen"),
-  loginButton: document.getElementById("login-button"),
+  loginForm: document.getElementById("login-form"),
+  nameField: document.getElementById("name-field"),
+  name: document.getElementById("login-name"),
+  email: document.getElementById("login-email"),
+  password: document.getElementById("login-password"),
+  passwordHint: document.getElementById("password-hint"),
+  submit: document.getElementById("login-submit"),
+  modeButton: document.getElementById("login-mode"),
+  demoButton: document.getElementById("demo-button"),
   loginMessage: document.getElementById("login-message"),
   app: document.getElementById("app"),
-  avatar: document.getElementById("user-avatar"),
   userName: document.getElementById("user-name"),
   logoutButton: document.getElementById("logout-button"),
 };
 
 // Begripliga felmeddelanden utan tekniska detaljer.
 const ERROR_MESSAGES = {
-  "auth/popup-closed-by-user": "Inloggningen avbröts.",
-  "auth/cancelled-popup-request": "Inloggningen avbröts.",
-  "auth/popup-blocked": "Webbläsaren blockerade inloggningsfönstret. Tillåt popup-fönster och försök igen.",
-  "auth/network-request-failed": "Ingen anslutning. Kontrollera internet och försök igen.",
-  "auth/unauthorized-domain": "Den här adressen är inte godkänd i Firebase än.",
+  invalid_credentials: "Fel e-post eller lösenord.",
+  user_already_exists: "Det finns redan ett konto med den e-postadressen. Logga in i stället.",
+  email_exists: "Det finns redan ett konto med den e-postadressen. Logga in i stället.",
+  weak_password: `Lösenordet är för svagt. Använd minst ${MIN_PASSWORD} tecken.`,
+  email_not_confirmed: "E-postadressen är inte bekräftad än. Kolla din inkorg.",
+  over_email_send_rate_limit: "För många försök just nu. Vänta en stund och försök igen.",
+  over_request_rate_limit: "För många försök just nu. Vänta en stund och försök igen.",
+  signup_disabled: "Det går inte att skapa nya konton just nu.",
 };
 
-function showMessage(text) {
+function friendlyError(error) {
+  if (error?.code && ERROR_MESSAGES[error.code]) return ERROR_MESSAGES[error.code];
+  if (error?.name === "AuthRetryableFetchError" || error instanceof TypeError) {
+    return "Ingen anslutning. Kontrollera internet och försök igen.";
+  }
+  return "Något gick fel. Försök igen.";
+}
+
+function showMessage(text, isError = false) {
   el.loginMessage.textContent = text;
+  el.loginMessage.classList.toggle("error-text", isError);
 }
 
-// Berättar för app.js vem som är inloggad (null = utloggad).
-function publishUser(user) {
-  if (!user) { setCurrentUser(null); return; }
-  const email = (user.email || "").toLowerCase();
-  const isAdmin = Boolean(user.isDemo) || adminEmails.some((a) => a.toLowerCase() === email);
-  setCurrentUser({ name: user.displayName || user.email || "Okänd användare", email, isAdmin });
-}
-
-function showLogin() {
-  publishUser(null);
+function showLogin(message = "", isError = false) {
+  setCurrentUser(null); // från app.js
   el.app.hidden = true;
   el.loginScreen.hidden = false;
-  el.loginButton.disabled = false;
+  showMessage(message, isError);
 }
 
-function showApp(user) {
-  const name = user.displayName || user.email || "Okänd användare";
-  el.userName.textContent = name;
-
-  if (user.photoURL) {
-    el.avatar.src = user.photoURL;
-    el.avatar.alt = `Inloggad som ${name}`;
-    el.avatar.hidden = false;
-  } else {
-    el.avatar.hidden = true;
-  }
-
-  publishUser(user);
+function showApp({ name, email, isAdmin }) {
+  el.userName.textContent = name || email || "Okänd användare";
   el.loginScreen.hidden = true;
   el.app.hidden = false;
+  setCurrentUser({ name, email, isAdmin }); // från app.js – ritar om sidan
 }
 
 function afterLogout() {
   closeMenu({ returnFocus: false }); // från app.js
-  el.loginButton.focus();
+  el.email.focus();
 }
 
 /* ---------- Demoläge (ingen riktig inloggning) ---------- */
 
-function readDemo() {
-  try { return localStorage.getItem(DEMO_KEY) === "1"; } catch (_) { return false; }
-}
-
-function writeDemo(loggedIn) {
-  try {
-    if (loggedIn) localStorage.setItem(DEMO_KEY, "1");
-    else localStorage.removeItem(DEMO_KEY);
-  } catch (_) { /* ignorera */ }
-}
-
 function startDemo() {
-  const demoNote = "Demoläge: inloggningen är på låtsas tills Firebase är inställt.";
+  const demoUser = { name: "Demoanvändare", email: "", isAdmin: true };
+  const note = "Demoläge: Supabase är inte inställt, så allt sparas bara i den här webbläsaren.";
+  const readDemo = () => { try { return localStorage.getItem(DEMO_KEY) === "1"; } catch (_) { return false; } };
+  const writeDemo = (on) => {
+    try { on ? localStorage.setItem(DEMO_KEY, "1") : localStorage.removeItem(DEMO_KEY); } catch (_) { /* ignorera */ }
+  };
 
-  if (readDemo()) showApp(DEMO_USER);
-  else { showLogin(); showMessage(demoNote); }
+  Store.useLocal();
+  el.demoButton.hidden = false;
+  if (readDemo()) showApp(demoUser);
+  else showLogin(note);
 
-  el.loginButton.addEventListener("click", () => {
-    writeDemo(true);
-    showApp(DEMO_USER);
-  });
-
+  el.demoButton.addEventListener("click", () => { writeDemo(true); showApp(demoUser); });
   el.logoutButton.addEventListener("click", () => {
     writeDemo(false);
-    showLogin();
-    showMessage(demoNote);
-    afterLogout();
+    showLogin(note);
+    closeMenu({ returnFocus: false });
+    el.demoButton.focus();
   });
 }
 
-/* ---------- Riktig inloggning med Firebase ---------- */
+/* ---------- Riktig inloggning med Supabase ---------- */
 
-async function startFirebase() {
-  const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
-  let firebaseApp, firebaseAuth;
+async function startSupabase() {
+  let createClient;
   try {
-    [firebaseApp, firebaseAuth] = await Promise.all([
-      import(`${base}/firebase-app.js`),
-      import(`${base}/firebase-auth.js`),
-    ]);
+    ({ createClient } = await import(SUPABASE_URL));
   } catch (error) {
-    showMessage("Det gick inte att ladda inloggningen. Kontrollera internet och ladda om sidan.");
-    console.error("Kunde inte ladda Firebase:", error);
+    showMessage("Det gick inte att ladda inloggningen. Kontrollera internet och ladda om sidan.", true);
+    console.error("Kunde inte ladda Supabase:", error);
     return;
   }
 
-  const { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } = firebaseAuth;
-  const auth = getAuth(firebaseApp.initializeApp(firebaseConfig));
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: "select_account" });
+  const supabase = createClient(supabaseConfig.url, supabaseConfig.publishableKey);
+  let signUpMode = false;
+  let currentUserId = null;
 
-  onAuthStateChanged(auth, (user) => {
-    if (user) showApp(user);
-    else { showLogin(); showMessage(""); }
+  function setMode(signUp) {
+    signUpMode = signUp;
+    el.nameField.hidden = !signUp;
+    el.passwordHint.hidden = !signUp;
+    el.password.autocomplete = signUp ? "new-password" : "current-password";
+    el.submit.textContent = signUp ? "Skapa konto" : "Logga in";
+    el.modeButton.textContent = signUp ? "Har du redan ett konto? Logga in" : "Inget konto? Skapa ett";
+    showMessage("");
+  }
+
+  // Hämtar material och adminstatus och visar sidan.
+  async function enter(user) {
+    if (user.id === currentUserId) return; // redan inne (t.ex. när sessionen förnyas)
+    currentUserId = user.id;
+    showMessage("Hämtar material…");
+    try {
+      const [{ data: adminRows, error: adminError }] = await Promise.all([
+        supabase.from("admins").select("user_id").eq("user_id", user.id),
+        Store.useSupabase(supabase),
+      ]);
+      if (adminError) throw adminError;
+      showApp({
+        name: user.user_metadata?.name || "",
+        email: user.email,
+        isAdmin: adminRows.length > 0,
+      });
+    } catch (error) {
+      console.error("Kunde inte hämta material:", error);
+      currentUserId = null;
+      showLogin("Det gick inte att hämta materialet. Ladda om sidan och försök igen.", true);
+    }
+  }
+
+  el.loginForm.hidden = false;
+  setMode(false);
+
+  supabase.auth.onAuthStateChange((event, session) => {
+    // Supabase rekommenderar att inte vänta på andra anrop direkt i den här funktionen.
+    if (session?.user) setTimeout(() => enter(session.user), 0);
+    else {
+      currentUserId = null;
+      Store.clear();
+      showLogin();
+    }
   });
 
-  el.loginButton.addEventListener("click", async () => {
-    el.loginButton.disabled = true;
-    showMessage("Loggar in…");
+  el.modeButton.addEventListener("click", () => setMode(!signUpMode));
+
+  el.loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    [el.name, el.email, el.password].forEach((f) => f.removeAttribute("aria-invalid"));
+
+    const name = el.name.value.trim();
+    const email = el.email.value.trim();
+    const password = el.password.value;
+
+    const fail = (field, text) => { field.setAttribute("aria-invalid", "true"); field.focus(); showMessage(text, true); };
+    if (signUpMode && !name) return fail(el.name, "Skriv ditt namn.");
+    if (!el.email.checkValidity() || !email) return fail(el.email, "Skriv en giltig e-postadress.");
+    if (password.length < (signUpMode ? MIN_PASSWORD : 1)) {
+      return fail(el.password, signUpMode ? `Lösenordet måste vara minst ${MIN_PASSWORD} tecken.` : "Skriv ditt lösenord.");
+    }
+
+    el.submit.disabled = true;
+    showMessage(signUpMode ? "Skapar konto…" : "Loggar in…");
     try {
-      await signInWithPopup(auth, provider);
+      if (signUpMode) {
+        const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name } } });
+        if (error) throw error;
+        // Om Supabase kräver bekräftelse via e-post finns ingen session än.
+        if (!data.session) showMessage("Kontot är skapat. Bekräfta din e-post via länken i inkorgen och logga sedan in.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      }
+      el.password.value = "";
     } catch (error) {
-      showMessage(ERROR_MESSAGES[error.code] || "Det gick inte att logga in. Försök igen.");
-      console.error("Inloggning misslyckades:", error.code);
-      el.loginButton.disabled = false;
+      console.error("Inloggning misslyckades:", error.code || error.name);
+      showMessage(friendlyError(error), true);
+    } finally {
+      el.submit.disabled = false;
     }
   });
 
   el.logoutButton.addEventListener("click", async () => {
-    try {
-      await signOut(auth);
-      afterLogout();
-    } catch (error) {
-      console.error("Utloggning misslyckades:", error.code);
-    }
+    const { error } = await supabase.auth.signOut();
+    if (error) console.error("Utloggning misslyckades:", error.code);
+    afterLogout();
   });
 }
 
-const isConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId);
+const isConfigured = Boolean(supabaseConfig.url && supabaseConfig.publishableKey);
 
-if (isConfigured) startFirebase();
+if (isConfigured) startSupabase();
 else startDemo();

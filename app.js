@@ -256,6 +256,8 @@ function renderTestPicker() {
 function setCurrentUser(user) {
   state.user = user;
   document.getElementById("admin-link").hidden = !user?.isAdmin;
+  if (user && !currentTest()) setTestKey(defaultTestKey(state.subject));
+  renderTestPicker(); // materialet kan ha laddats, så "Material finns" uppdateras
   route();
 }
 
