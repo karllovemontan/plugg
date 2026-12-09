@@ -206,8 +206,17 @@ function bindStudyQuestions() {
 
 /* ---------- Klickfrågor ---------- */
 
+// Blandar svarsalternativen i varje fråga, så att rätt svar inte hamnar på samma ställe varje gång.
+// Originalet i databasen ändras inte – bara kopian som visas.
+function withShuffledOptions(questions) {
+  return questions.map((q) => {
+    const order = shuffled(q.options.map((_, i) => i));
+    return { ...q, options: order.map((i) => q.options[i]), correct: order.indexOf(q.correct) };
+  });
+}
+
 function renderQuiz() {
-  const s = ensureStudy("klickfragor", "quizQuestions", (items) => ({ order: items, index: 0, picked: null, score: 0 }));
+  const s = ensureStudy("klickfragor", "quizQuestions", (items) => ({ order: withShuffledOptions(items), index: 0, picked: null, score: 0 }));
   if (!s.order.length) return emptyStudy("Klickfrågor", "klickfrågor");
 
   // Resultat när alla frågor är besvarade.
@@ -272,7 +281,7 @@ function bindQuiz() {
       const action = btn.dataset.quiz;
       if (action === "next") { study.index++; study.picked = null; }
       if (action === "restart" || action === "shuffle") {
-        study.order = action === "shuffle" ? shuffled(study.items) : study.items;
+        study.order = withShuffledOptions(action === "shuffle" ? shuffled(study.items) : study.items);
         study.index = 0; study.picked = null; study.score = 0;
       }
       rerender('[data-option="0"], [data-quiz="restart"]');
